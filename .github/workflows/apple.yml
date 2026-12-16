@@ -1,0 +1,126 @@
+name: apple
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apple/**"
+      - ".github/workflows/apple.yml"
+  pull_request:
+    paths:
+      - "apple/**"
+      - ".github/workflows/apple.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: apple
+    env:
+      NSUnbufferedIO: "YES"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16"
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Swift package tests
+        working-directory: apple/WallpaperKit
+        run: |
+          set -o pipefail
+          swift test --parallel 2>&1 | tee ../swift-test.log
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: macOS app build and tests
+        run: |
+          set -o pipefail
+          FORMATTER=(cat)
+          if command -v xcbeautify >/dev/null 2>&1; then FORMATTER=(xcbeautify --renderer github-actions); fi
+          xcodebuild test \
+            -project Wallpaper.xcodeproj \
+            -scheme WallpaperMac \
+            -destination "platform=macOS" \
+            -resultBundlePath build/WallpaperMac.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | "${FORMATTER[@]}"
+
+      - name: Pick iOS simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          best = None
+          for runtime, devices in data.items():
+              if "iOS" not in runtime or version(runtime) < (17, 0):
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and d["name"].startswith("iPhone"):
+                      key = (version(runtime), d["name"])
+                      if best is None or key > best[0]:
+                          best = (key, d["udid"])
+          print(best[1] if best else "")
+          ')
+          if [ -n "$UDID" ]; then
+            echo "destination=id=$UDID" >> "$GITHUB_OUTPUT"
+          else
+            echo "destination=platform=iOS Simulator,name=iPhone 16" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: iOS app build and tests
+        run: |
+          set -o pipefail
+          FORMATTER=(cat)
+          if command -v xcbeautify >/dev/null 2>&1; then FORMATTER=(xcbeautify --renderer github-actions); fi
+          run_tests() {
+            xcodebuild test \
+              -project Wallpaper.xcodeproj \
+              -scheme WallpaperiOS \
+              -destination "$1" \
+              -resultBundlePath "build/WallpaperiOS-$2.xcresult" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              | "${FORMATTER[@]}"
+          }
+          if ! run_tests "${{ steps.sim.outputs.destination }}" picked; then
+            echo "::warning::Picked simulator failed, retrying with a generic iPhone destination"
+            xcrun simctl list devices available
+            run_tests "platform=iOS Simulator,name=iPhone 16,OS=latest" fallback
+          fi
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-test-results
+          path: |
+            apple/build/*.xcresult
+            apple/swift-test.log
+          if-no-files-found: ignore
+          retention-days: 7

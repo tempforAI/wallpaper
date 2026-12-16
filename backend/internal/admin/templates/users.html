@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$csrf := .Session.CSRF}}{{$q := .Data.Query}}
+<h1>用户管理</h1>
+<form class="card" method="get" action="/admin/users">
+  <input type="text" name="q" value="{{$q}}" placeholder="昵称 / 邮箱 / 手机号 / ID">
+  <button type="submit">搜索</button>
+</form>
+<table>
+<tr><th>昵称</th><th>登录方式</th><th>角色</th><th>会员到期</th><th>作品</th><th>注册时间</th><th>状态</th><th>操作</th></tr>
+{{range .Data.Items}}
+<tr>
+  <td>{{.DisplayName}}<div class="muted" style="font-size:12px">{{.ID}}</div></td>
+  <td>{{if .Email}}{{deref .Email}}<br>{{end}}{{if .Phone}}{{deref .Phone}}<br>{{end}}{{if .HasApple}}Apple{{end}}</td>
+  <td>{{.Role}}</td>
+  <td>{{time .MemberUntil}}</td>
+  <td>{{.Wallpapers}}</td>
+  <td>{{time .CreatedAt}}</td>
+  <td>{{if .BannedAt}}<span class="badge" style="background:#fee2e2">已封禁</span>{{else}}正常{{end}}</td>
+  <td>
+    {{if .BannedAt}}
+    <form class="inline" method="post" action="/admin/users/{{.ID}}/unban">
+      <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="q" value="{{$q}}">
+      <button type="submit">解封</button>
+    </form>
+    {{else if ne .Role "admin"}}
+    <form class="inline" method="post" action="/admin/users/{{.ID}}/ban">
+      <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="q" value="{{$q}}">
+      <input type="text" name="reason" placeholder="封禁原因" maxlength="200">
+      <button class="danger" type="submit">封禁</button>
+    </form>
+    {{end}}
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="8" class="muted">没有找到用户</td></tr>
+{{end}}
+</table>
+{{end}}

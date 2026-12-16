@@ -1,0 +1,40 @@
+{{define "content"}}
+{{$csrf := .Session.CSRF}}
+<h1>收益结算</h1>
+<div class="card">
+  <p class="muted">商店抽成 {{.Data.StoreFee}}%，平台抽成 {{.Data.PlatformFee}}%（基于扣除商店抽成后的净收入）。会员分成池按当月会员对会员专享作品的去重下载量分配，每个月只能结算一次。</p>
+  <form class="inline" method="post" action="/admin/payouts/settle">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="month" name="month" value="{{.Data.LastMonth}}" required>
+    <button class="primary" type="submit">结算会员分成池</button>
+  </form>
+</div>
+<h2 style="font-size:16px">待打款</h2>
+<table>
+<tr><th>创作者</th><th>待打款</th><th>已打款</th><th>操作</th></tr>
+{{range .Data.Balances}}
+<tr>
+  <td>{{.DisplayName}}<div class="muted" style="font-size:12px">{{.CreatorID}}</div></td>
+  <td>{{money .PendingCents}}</td>
+  <td>{{money .PaidCents}}</td>
+  <td>{{if gt .PendingCents 0}}
+    <form class="inline" method="post" action="/admin/payouts/mark-paid">
+      <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="creator_id" value="{{.CreatorID}}">
+      <button type="submit">标记已打款</button>
+    </form>{{end}}
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="4" class="muted">暂无收益记录</td></tr>
+{{end}}
+</table>
+<h2 style="font-size:16px;margin-top:24px">会员分成池结算记录</h2>
+<table>
+<tr><th>月份</th><th>会员收入</th><th>商店抽成</th><th>平台抽成</th><th>分成池</th><th>会员下载</th><th>结算时间</th></tr>
+{{range .Data.Settlements}}
+<tr><td>{{.Month}}</td><td>{{money .GrossCents}}</td><td>{{money .StoreFeeCents}}</td><td>{{money .PlatformFeeCents}}</td><td>{{money .PoolCents}}</td><td>{{.MemberDownloads}}</td><td>{{time .CreatedAt}}</td></tr>
+{{else}}
+<tr><td colspan="7" class="muted">暂无结算记录</td></tr>
+{{end}}
+</table>
+{{end}}

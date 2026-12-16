@@ -1,0 +1,137 @@
+{
+  "identifier": "5B0E8A0C-3D52-4E39-9C1B-2F7A9E6D1C01",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "6.00",
+      "familyShareable": false,
+      "internalID": "6740000001",
+      "localizations": [
+        {
+          "description": "购买一张付费壁纸，永久下载",
+          "displayName": "单张壁纸 1 档",
+          "locale": "zh_CN"
+        },
+        {
+          "description": "Buy one paid wallpaper and download it forever",
+          "displayName": "Wallpaper Tier 1",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.tempforai.wallpaper.tier1",
+      "referenceName": "Wallpaper tier1",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "12.00",
+      "familyShareable": false,
+      "internalID": "6740000002",
+      "localizations": [
+        {
+          "description": "购买一张付费壁纸，永久下载",
+          "displayName": "单张壁纸 2 档",
+          "locale": "zh_CN"
+        },
+        {
+          "description": "Buy one paid wallpaper and download it forever",
+          "displayName": "Wallpaper Tier 2",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.tempforai.wallpaper.tier2",
+      "referenceName": "Wallpaper tier2",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "30.00",
+      "familyShareable": false,
+      "internalID": "6740000003",
+      "localizations": [
+        {
+          "description": "购买一张付费壁纸，永久下载",
+          "displayName": "单张壁纸 3 档",
+          "locale": "zh_CN"
+        },
+        {
+          "description": "Buy one paid wallpaper and download it forever",
+          "displayName": "Wallpaper Tier 3",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.tempforai.wallpaper.tier3",
+      "referenceName": "Wallpaper tier3",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "zh_CN",
+    "_storefront": "CHN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Membership",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "12.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6740000011",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "会员壁纸无限下载",
+              "displayName": "月度会员",
+              "locale": "zh_CN"
+            },
+            {
+              "description": "Unlimited membership wallpaper downloads",
+              "displayName": "Monthly Membership",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.tempforai.wallpaper.member.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Membership",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "98.00",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6740000012",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "会员壁纸无限下载",
+              "displayName": "年度会员",
+              "locale": "zh_CN"
+            },
+            {
+              "description": "Unlimited membership wallpaper downloads",
+              "displayName": "Yearly Membership",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.tempforai.wallpaper.member.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly Membership",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

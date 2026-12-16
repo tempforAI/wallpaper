@@ -1,0 +1,14 @@
+{{define "content"}}
+<h1>概览</h1>
+<div class="grid">
+  <div class="stat"><b>{{.Data.Users}}</b><span>注册用户</span></div>
+  <div class="stat"><b>{{.Data.NewUsers7d}}</b><span>近 7 天新用户</span></div>
+  <div class="stat"><b>{{.Data.Members}}</b><span>有效会员</span></div>
+  <div class="stat"><b>{{.Data.Wallpapers}}</b><span>已上架壁纸</span></div>
+  <div class="stat"><b><a href="/admin/review">{{.Data.PendingWallpapers}}</a></b><span>待审核</span></div>
+  <div class="stat"><b><a href="/admin/reports">{{.Data.OpenReports}}</a></b><span>待处理举报</span></div>
+  <div class="stat"><b>{{.Data.Downloads7d}}</b><span>近 7 天下载</span></div>
+  <div class="stat"><b>{{money .Data.Revenue30dCents}}</b><span>近 30 天流水</span></div>
+  <div class="stat"><b>{{money .Data.PendingPayouts}}</b><span>待打款给创作者</span></div>
+</div>
+{{end}}
