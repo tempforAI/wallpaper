@@ -94,10 +94,10 @@ func TestEmailAuthFlow(t *testing.T) {
 		t.Fatalf("refresh after logout: %d", r.Status)
 	}
 
-	// ADMIN_EMAILS promotes on registration.
+	// Registering never grants admin rights, whatever the email.
 	boss := e.Must(201, "POST", "/v1/auth/email/register", "", map[string]string{"email": "boss@example.com", "password": "password123", "display_name": "Boss"}).Map(t)
-	if boss["user"].(map[string]any)["role"] != "admin" {
-		t.Fatalf("admin email not promoted: %v", boss)
+	if boss["user"].(map[string]any)["role"] != "user" {
+		t.Fatalf("registration granted a role: %v", boss)
 	}
 
 	// Banned users get 403 everywhere.
@@ -277,4 +277,39 @@ func TestAccountDeletion(t *testing.T) {
 	// Deleting the creator deletes their unsold wallpapers.
 	e.Must(204, "DELETE", "/v1/me", creator.Token, nil)
 	e.Must(404, "GET", "/v1/wallpapers/"+id, "", nil)
+}
+
+func TestDeletedSoldWallpaperStaysWithBuyer(t *testing.T) {
+	e := testutil.NewEnv(t, nil)
+	creator := e.Register("seller@example.com", "Seller")
+	buyer := e.Register("buyer@example.com", "Buyer")
+	stranger := e.Register("stranger@example.com", "Stranger")
+	id := e.Publish(creator.Token, map[string]any{"title": "Sold", "access": "paid", "price_tier": "tier1"})
+	e.Approve(id)
+	e.Must(200, "POST", "/v1/purchases/mock", buyer.Token, map[string]any{"product_id": "tier1", "wallpaper_id": id})
+
+	// The creator deletes their account: the sold item is kept for the buyer.
+	e.Must(204, "DELETE", "/v1/me", creator.Token, nil)
+	e.Must(404, "GET", "/v1/wallpapers/"+id, stranger.Token, nil)
+	e.Must(404, "GET", "/v1/wallpapers/"+id, "", nil)
+	w := e.Must(200, "GET", "/v1/wallpapers/"+id, buyer.Token, nil).Map(t)
+	if w["viewer"].(map[string]any)["owned"] != true {
+		t.Fatalf("buyer view: %v", w["viewer"])
+	}
+	dl := e.Must(200, "POST", "/v1/wallpapers/"+id+"/download", buyer.Token, map[string]string{"platform": "ios"}).Map(t)
+	assets := dl["assets"].([]any)
+	if len(assets) == 0 {
+		t.Fatal("no assets for buyer")
+	}
+	for _, a := range assets {
+		u := a.(map[string]any)["url"].(string)
+		resp, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("asset %s after creator deletion: %d", a.(map[string]any)["role"], resp.StatusCode)
+		}
+	}
 }

@@ -72,7 +72,7 @@ func TestConsoleLoginAndModeration(t *testing.T) {
 	e := testutil.NewEnv(t, nil)
 	e.Admin("admin@example.com")
 	creator := e.Register("creator@example.com", "Creator")
-	e.Register("boss@example.com", "Boss") // listed in ADMIN_EMAILS
+	e.Register("boss@example.com", "Boss")
 	id := e.Publish(creator.Token, map[string]any{"title": "待审核壁纸"})
 
 	anon := newBrowser(t, e.Server.URL)
@@ -146,9 +146,9 @@ func TestConsoleLoginAndModeration(t *testing.T) {
 		t.Fatalf("dashboard after logout: %d", st)
 	}
 
-	// An email listed in ADMIN_EMAILS is promoted on first console login.
+	// A registered non-admin email is never promoted by the console.
 	boss := newBrowser(t, e.Server.URL)
-	if st := boss.login("boss@example.com", "password123"); st != http.StatusSeeOther {
-		t.Fatalf("ADMIN_EMAILS login: %d", st)
+	if st := boss.login("boss@example.com", "password123"); st != http.StatusForbidden {
+		t.Fatalf("non-admin console login: %d", st)
 	}
 }

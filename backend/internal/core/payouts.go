@@ -185,19 +185,29 @@ type Payout struct {
 func (s *Service) MarkPaid(ctx context.Context, creatorID, adminID string) (*Payout, error) {
 	p := &Payout{CreatorID: creatorID, Currency: s.Cfg.Catalog.Currency}
 	err := s.InTx(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT creator_cents FROM ledger_entries
+		rows, err := tx.Query(ctx, `SELECT id, creator_cents FROM ledger_entries
 			WHERE creator_id = $1 AND status = 'pending' FOR UPDATE`, creatorID)
 		if err != nil {
 			return err
 		}
-		amounts, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
+		// Only the entries locked here are summed and marked paid: entries
+		// inserted concurrently stay pending for the next payout.
+		var ids []string
+		for rows.Next() {
+			var id string
+			var cents int64
+			if err := rows.Scan(&id, &cents); err != nil {
+				rows.Close()
+				return err
+			}
+			ids = append(ids, id)
+			p.AmountCents += cents
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
 			return err
 		}
-		for _, a := range amounts {
-			p.AmountCents += a
-		}
-		p.Entries = int64(len(amounts))
+		p.Entries = int64(len(ids))
 		if p.AmountCents <= 0 {
 			return httpx.Conflict("nothing to pay: the pending balance is not positive")
 		}
@@ -207,7 +217,7 @@ func (s *Service) MarkPaid(ctx context.Context, creatorID, adminID string) (*Pay
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE ledger_entries SET status = 'paid', payout_id = $2, paid_at = now()
-			WHERE creator_id = $1 AND status = 'pending'`, creatorID, p.ID)
+			WHERE id = ANY($1::uuid[]) AND status = 'pending'`, ids, p.ID)
 		return err
 	})
 	if err != nil {

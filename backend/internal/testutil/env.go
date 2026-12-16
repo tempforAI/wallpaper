@@ -61,7 +61,6 @@ func NewEnv(t testing.TB, overrides map[string]string) *Env {
 		"LOCAL_STORAGE_DIR": t.TempDir(),
 		"APPLE_BUNDLE_IDS":  BundleID,
 		"PAYMENTS_MOCK":     "true",
-		"ADMIN_EMAILS":      "boss@example.com",
 		"SMS_IP_HOURLY_CAP": "1000",
 	}
 	for k, v := range overrides {

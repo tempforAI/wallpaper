@@ -304,11 +304,6 @@ func (c *Console) login(w http.ResponseWriter, r *http.Request) {
 		fail("邮箱或密码错误", http.StatusUnauthorized)
 		return
 	}
-	if u.Role != "admin" && c.Cfg.IsAdminEmail(email) {
-		if _, err := c.DB.Exec(r.Context(), `UPDATE users SET role = 'admin' WHERE id = $1`, u.ID); err == nil {
-			u.Role = "admin"
-		}
-	}
 	if u.Role != "admin" || u.BannedAt != nil {
 		fail("该账号没有管理员权限", http.StatusForbidden)
 		return

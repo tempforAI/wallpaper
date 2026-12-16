@@ -195,7 +195,7 @@ In development (`SMS_PROVIDER=console`) the code is printed in the server log an
   Clients consume (tiers) or acknowledge (subscriptions) only after this returns 200.
 - `POST /v1/purchases/mock` `{"product_id", "wallpaper_id"}` → same; only when `mock_enabled` (development).
 - `POST /v1/webhooks/apple` (App Store Server Notifications V2), `POST /v1/webhooks/google` (Play RTDN via Pub/Sub push) — server to server.
-  When `GOOGLE_RTDN_TOKEN` is set, the Pub/Sub push URL must be `/v1/webhooks/google?token=<GOOGLE_RTDN_TOKEN>` (otherwise 401).
+  The Pub/Sub push URL must be `/v1/webhooks/google?token=<GOOGLE_RTDN_TOKEN>` (wrong token: 401; secret not configured: 503).
   Both return 200 with an empty body once processed (non-2xx makes the store retry); redeliveries are de-duplicated.
 
 Tier products are consumables; the backend records which wallpaper each transaction unlocked.

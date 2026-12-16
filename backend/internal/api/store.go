@@ -250,8 +250,13 @@ func timeOr(t *time.Time, def time.Time) time.Time {
 }
 
 func (s *Server) webhookGoogle(w http.ResponseWriter, r *http.Request) error {
-	if tok := s.Cfg.GoogleRTDNToken; tok != "" &&
-		subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), []byte(tok)) != 1 {
+	// Fail closed: without a shared secret anyone could post fake
+	// notifications (e.g. voided purchases) to this public endpoint.
+	tok := s.Cfg.GoogleRTDNToken
+	if tok == "" {
+		return httpx.Errorf(http.StatusServiceUnavailable, "unavailable", "the Google webhook is not configured on the server")
+	}
+	if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), []byte(tok)) != 1 {
 		return httpx.ErrUnauthorized
 	}
 	var push struct {

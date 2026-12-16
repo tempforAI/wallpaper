@@ -48,7 +48,6 @@ type Config struct {
 	PlatformFeePercent int
 	Catalog            Catalog
 
-	AdminEmails            []string
 	AdminBootstrapEmail    string
 	AdminBootstrapPassword string
 }
@@ -168,7 +167,6 @@ func LoadFrom(get func(string) string) (*Config, error) {
 		PaymentsMock:             boolean("PAYMENTS_MOCK", false),
 		StoreFeePercent:          integer("STORE_FEE_PERCENT", 30),
 		PlatformFeePercent:       integer("PLATFORM_FEE_PERCENT", 30),
-		AdminEmails:              lowerList(str("ADMIN_EMAILS", "")),
 		AdminBootstrapEmail:      strings.ToLower(str("ADMIN_BOOTSTRAP_EMAIL", "")),
 		AdminBootstrapPassword:   str("ADMIN_BOOTSTRAP_PASSWORD", ""),
 	}
@@ -218,20 +216,6 @@ func LoadFrom(get func(string) string) (*Config, error) {
 	return c, nil
 }
 
-// IsAdminEmail reports whether email is listed in ADMIN_EMAILS.
-func (c *Config) IsAdminEmail(email string) bool {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
-		return false
-	}
-	for _, e := range c.AdminEmails {
-		if e == email {
-			return true
-		}
-	}
-	return email == c.AdminBootstrapEmail
-}
-
 // SecureCookies reports whether cookies should carry the Secure flag.
 func (c *Config) SecureCookies() bool { return strings.HasPrefix(c.PublicBaseURL, "https://") }
 
@@ -241,14 +225,6 @@ func list(s string) []string {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
-	}
-	return out
-}
-
-func lowerList(s string) []string {
-	out := list(s)
-	for i := range out {
-		out[i] = strings.ToLower(out[i])
 	}
 	return out
 }

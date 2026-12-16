@@ -177,7 +177,8 @@ func CanSee(status, creatorID string, v *Viewer) bool {
 func (s *Service) GetWallpaper(ctx context.Context, q db.Querier, id string, viewer *Viewer) (*Wallpaper, error) {
 	var qb Query
 	sql := WallpaperSelect(&qb, viewer, "") + ` WHERE w.id = ` + qb.Arg(id) + ` AND (w.deleted_at IS NULL OR ` +
-		qb.Arg(viewer != nil && viewer.Admin) + `)`
+		qb.Arg(viewer != nil && viewer.Admin) + ` OR EXISTS (SELECT 1 FROM purchases p WHERE p.wallpaper_id = w.id
+			AND p.user_id = ` + qb.Arg(viewer.IDOrNil()) + `::uuid AND p.kind = 'wallpaper' AND p.status = 'active'))`
 	rows, err := q.Query(ctx, sql, qb.Args()...)
 	if err != nil {
 		return nil, err
@@ -186,7 +187,8 @@ func (s *Service) GetWallpaper(ctx context.Context, q db.Querier, id string, vie
 	if err != nil {
 		return nil, err
 	}
-	if len(list) == 0 || !CanSee(list[0].Status, list[0].Creator.ID, viewer) {
+	// Buyers keep seeing items they paid for, even after removal.
+	if len(list) == 0 || !(CanSee(list[0].Status, list[0].Creator.ID, viewer) || list[0].Viewer.Owned) {
 		return nil, httpx.NotFound("wallpaper")
 	}
 	return &list[0], nil
@@ -264,7 +266,10 @@ func (s *Service) DeleteAccount(ctx context.Context, userID string) error {
 		rows, err = tx.Query(ctx, `
 			SELECT a.key FROM wallpaper_assets a JOIN wallpapers w ON w.id = a.wallpaper_id
 			WHERE w.creator_id = $1 AND w.deleted_at IS NULL
-			UNION SELECT key FROM uploads WHERE user_id = $1
+			UNION SELECT up.key FROM uploads up WHERE up.user_id = $1 AND NOT EXISTS (
+				-- keep files of sold wallpapers retained for their buyers
+				SELECT 1 FROM wallpaper_assets ka JOIN wallpapers kw ON kw.id = ka.wallpaper_id
+				WHERE ka.key = up.key AND kw.deleted_at IS NOT NULL)
 			UNION SELECT avatar_key FROM users WHERE id = $1 AND avatar_key IS NOT NULL`, userID)
 		if err != nil {
 			return err

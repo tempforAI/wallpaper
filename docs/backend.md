@@ -104,13 +104,12 @@ invalid configuration and prints every problem.
 | `APPLE_ROOT_CA_PATH` | empty | path to `AppleRootCA-G3.cer`; strongly recommended in production (see below) |
 | `APPLE_ENVIRONMENT` | `Production` | currently informational: Production and Sandbox transactions are both accepted (App Review uses Sandbox) |
 | `GOOGLE_PACKAGE_NAME`, `GOOGLE_SERVICE_ACCOUNT_JSON` | – | enables Google Play; the JSON may be inline or a file path |
-| `GOOGLE_RTDN_TOKEN` | empty | shared secret expected as `?token=` on the RTDN push URL |
+| `GOOGLE_RTDN_TOKEN` | empty | shared secret expected as `?token=` on the RTDN push URL; the Google webhook answers 503 until it is set |
 | `PAYMENTS_MOCK` | `false` | enables `POST /v1/purchases/mock` (development only) |
 | `STORE_FEE_PERCENT`, `PLATFORM_FEE_PERCENT` | `30`, `30` | revenue split |
 | `CURRENCY` | `CNY` | |
 | `MEMBERSHIP_PRODUCTS` | monthly 12.00 / yearly 98.00 | `id:period:price_cents:apple_id:google_id,...` |
 | `PRICE_TIERS` | tier1 6.00 / tier2 12.00 / tier3 30.00 | `id:price_cents:apple_id:google_id,...` |
-| `ADMIN_EMAILS` | empty | these accounts become admins when they sign in |
 | `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` | empty | creates or promotes this admin at startup |
 
 Catalog prices must match the prices configured in App Store Connect / Play Console; the ledger uses the catalog price.
@@ -166,8 +165,9 @@ Set `S3_PUBLIC_BASE_URL` to a CDN in front of the bucket if thumbnails/previews 
 ## Admins
 
 - Console: `https://<host>/admin` (email + password accounts with role `admin`).
-- Create the first admin with `ADMIN_BOOTSTRAP_EMAIL`/`ADMIN_BOOTSTRAP_PASSWORD`, or list an existing account's email in
-  `ADMIN_EMAILS`, or run `UPDATE users SET role = 'admin' WHERE email = '...'`.
+- Create the first admin with `ADMIN_BOOTSTRAP_EMAIL`/`ADMIN_BOOTSTRAP_PASSWORD`, or run
+  `UPDATE users SET role = 'admin' WHERE email = '...'`. Email addresses are not verified, so the role is never
+  granted from an email address at sign-up or login.
 - Console sessions last 12 h, are stored hashed, and every form carries a CSRF token; logins are limited to 10 per 10 min
   per IP.
 

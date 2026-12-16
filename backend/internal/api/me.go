@@ -133,12 +133,8 @@ func (s *Server) linkEmail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	role := me.Role
-	if s.Cfg.IsAdminEmail(email) {
-		role = "admin"
-	}
-	return s.link(w, r, `UPDATE users SET email = $2, password_hash = $3, role = $4, updated_at = now() WHERE id = $1`,
-		email, hash, role)
+	return s.link(w, r, `UPDATE users SET email = $2, password_hash = $3, updated_at = now() WHERE id = $1`,
+		email, hash)
 }
 
 func (s *Server) linkApple(w http.ResponseWriter, r *http.Request) error {

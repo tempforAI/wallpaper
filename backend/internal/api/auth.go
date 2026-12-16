@@ -92,18 +92,6 @@ func (s *Server) issue(ctx context.Context, q db.Querier, u *core.User, family s
 	}, nil
 }
 
-// promoteIfAdmin grants the admin role to emails listed in ADMIN_EMAILS.
-func (s *Server) promoteIfAdmin(ctx context.Context, u *core.User) error {
-	if u.Role == "admin" || u.Email == nil || !s.Cfg.IsAdminEmail(*u.Email) {
-		return nil
-	}
-	if _, err := s.DB.Exec(ctx, `UPDATE users SET role = 'admin', updated_at = now() WHERE id = $1`, u.ID); err != nil {
-		return err
-	}
-	u.Role = "admin"
-	return nil
-}
-
 func (s *Server) registerEmail(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Email       string `json:"email"`
@@ -134,10 +122,9 @@ func (s *Server) registerEmail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// Admin rights never come from an email address, which is not verified:
+	// admins are created with ADMIN_BOOTSTRAP_EMAIL/PASSWORD or by an operator.
 	role := "user"
-	if s.Cfg.IsAdminEmail(email) {
-		role = "admin"
-	}
 	var resp *AuthResponse
 	err = s.Svc.InTx(r.Context(), func(tx pgx.Tx) error {
 		u, err := core.ScanUser(tx.QueryRow(r.Context(), `INSERT INTO users (email, password_hash, display_name, role)
@@ -182,9 +169,6 @@ func (s *Server) loginEmail(w http.ResponseWriter, r *http.Request) error {
 	}
 	if !auth.CheckPassword(hash, in.Password) {
 		return errBadLogin
-	}
-	if err := s.promoteIfAdmin(r.Context(), u); err != nil {
-		return err
 	}
 	resp, err := s.issue(r.Context(), s.DB, u, "")
 	if err != nil {
@@ -390,9 +374,6 @@ func (s *Server) signInWithApple(w http.ResponseWriter, r *http.Request) error {
 				LIMIT 1`, ident.Subject, name, email))
 		}
 		if err != nil {
-			return err
-		}
-		if err := s.promoteIfAdmin(r.Context(), u); err != nil {
 			return err
 		}
 		resp, err = s.issue(r.Context(), tx, u, "")
