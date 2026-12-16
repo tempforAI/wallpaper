@@ -218,7 +218,10 @@ enum LivePhotoBuilder {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
               let maker = properties[kCGImagePropertyMakerAppleDictionary as String] as? [String: Any]
         else { return nil }
-        if let value = maker[makerAppleAssetIdentifierKey] as? String { return value }
+        // ImageIO pads maker-note strings with NUL bytes to a fixed field size.
+        if let value = maker[makerAppleAssetIdentifierKey] as? String {
+            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}").union(.whitespaces))
+        }
         return nil
     }
 
