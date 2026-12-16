@@ -1,0 +1,121 @@
+# Local / single-host deployment: PostgreSQL 16 + MinIO (S3) + API.
+#
+#   cd deploy
+#   docker compose up -d --build
+#   docker compose --profile seed run --rm seed     # optional demo data
+#
+# API: http://localhost:8080  (admin console: http://localhost:8080/admin)
+# MinIO console: http://localhost:9001
+# For production set APP_ENV=production, a real JWT_SECRET, real SMS and
+# store credentials, and put a TLS reverse proxy in front (see docs/backend.md).
+
+x-api-env: &api-env
+  APP_ENV: ${APP_ENV:-development}
+  DATABASE_URL: postgres://wallpaper:${POSTGRES_PASSWORD:-wallpaper}@postgres:5432/wallpaper?sslmode=disable
+  HTTP_ADDR: ":8080"
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me-0123456789}
+  STORAGE_DRIVER: s3
+  S3_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+  S3_REGION: us-east-1
+  S3_BUCKET: wallpapers
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+  S3_USE_SSL: "false"
+  S3_PATH_STYLE: "true"
+  SMS_PROVIDER: ${SMS_PROVIDER:-console}
+  PAYMENTS_MOCK: ${PAYMENTS_MOCK:-true}
+  APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-com.tempforai.wallpaper,com.tempforai.wallpaper.mac}
+  APPLE_ENVIRONMENT: ${APPLE_ENVIRONMENT:-Production}
+  GOOGLE_PACKAGE_NAME: ${GOOGLE_PACKAGE_NAME:-}
+  GOOGLE_SERVICE_ACCOUNT_JSON: ${GOOGLE_SERVICE_ACCOUNT_JSON:-}
+  GOOGLE_RTDN_TOKEN: ${GOOGLE_RTDN_TOKEN:-}
+  ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+  ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+  LOCAL_STORAGE_DIR: /data/storage
+  LOG_FORMAT: json
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wallpaper
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wallpaper}
+      POSTGRES_DB: wallpaper
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wallpaper -d wallpaper"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc mb --ignore-existing local/wallpapers &&
+      mc anonymous set none local/wallpapers
+      "
+    restart: "no"
+
+  api:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment: *api-env
+    ports:
+      - "8080:8080"
+    volumes:
+      - apidata:/data
+
+  seed:
+    profiles: ["seed"]
+    build:
+      context: ../backend
+    entrypoint: ["/app/seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment: *api-env
+    volumes:
+      - apidata:/data
+
+volumes:
+  pgdata:
+  miniodata:
+  apidata:

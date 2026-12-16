@@ -11,7 +11,9 @@ All three clients (macOS, iOS, Android) talk to the self-hosted backend in `back
   `{"items": [...], "next_cursor": "opaque-string-or-null"}`.
 - Errors: non-2xx with `{"error": {"code": "snake_case_code", "message": "human readable"}}`.
   Common codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
-  `rate_limited`, `payment_required`, `invalid_code`, `internal`.
+  `rate_limited`, `payment_required`, `invalid_code`, `internal`, plus two `503` codes:
+  `sms_unavailable` (the SMS provider failed) and `unavailable` (the requested store, Apple or Google, is not configured on the server).
+  `413` (`bad_request`) is returned for bodies over the size limit; `429` responses carry a `Retry-After` header.
 - Money: integer minor units (`amount_cents`) plus ISO currency (`CNY` by default).
 
 ## Objects
@@ -38,6 +40,8 @@ All three clients (macOS, iOS, Android) talk to the self-hosted backend in `back
   "email": "a@example.com or null", "phone": "+8613800000000 or null", "has_apple": false,
   "role": "user | admin",
   "membership": {"active": true, "expires_at": "2027-01-16T00:00:00Z or null", "product_id": "member_monthly or null"},
+  // product_id is the store product id of the purchase that set expires_at
+  // (Apple or Google id; the catalog id, e.g. "monthly", for mock purchases)
   "created_at": "..."
 }
 ```
@@ -191,20 +195,52 @@ In development (`SMS_PROVIDER=console`) the code is printed in the server log an
   Clients consume (tiers) or acknowledge (subscriptions) only after this returns 200.
 - `POST /v1/purchases/mock` `{"product_id", "wallpaper_id"}` → same; only when `mock_enabled` (development).
 - `POST /v1/webhooks/apple` (App Store Server Notifications V2), `POST /v1/webhooks/google` (Play RTDN via Pub/Sub push) — server to server.
+  The Pub/Sub push URL must be `/v1/webhooks/google?token=<GOOGLE_RTDN_TOKEN>` (wrong token: 401; secret not configured: 503).
+  Both return 200 with an empty body once processed (non-2xx makes the store retry); redeliveries are de-duplicated.
 
 Tier products are consumables; the backend records which wallpaper each transaction unlocked.
 Membership unlocks every `membership` item. `paid` items must be bought one by one.
 
 ### Creator earnings (auth)
 - `GET /v1/creator/earnings` → `{"currency": "CNY", "pending_cents": 0, "paid_cents": 0, "entries": Page<LedgerEntry>}`
-  LedgerEntry: `{"id","source":"sale|membership_pool","wallpaper_id","gross_cents","store_fee_cents","platform_fee_cents","creator_cents","status":"pending|paid","created_at"}`
+  LedgerEntry: `{"id","source":"sale|refund|membership_pool","wallpaper_id","period","gross_cents","store_fee_cents","platform_fee_cents","creator_cents","status":"pending|paid","created_at"}`
+  `refund` entries carry negative amounts that reverse a refunded sale; `period` is `"2026-12"` for `membership_pool` entries, otherwise `null`.
+  Split: store fee = `STORE_FEE_PERCENT` of gross, platform fee = `PLATFORM_FEE_PERCENT` of the remainder, creator gets the rest
+  (600 → 180 / 126 / 294 with the 30 % / 30 % defaults).
 
 ### Admin (role `admin`)
 JSON under `/v1/admin/*` and a web console at `/admin`:
 - `GET /v1/admin/wallpapers?status=pending` → Page<Wallpaper>
-- `POST /v1/admin/wallpapers/{id}/approve`, `POST /v1/admin/wallpapers/{id}/reject` `{"reason"}`, `POST /v1/admin/wallpapers/{id}/remove` `{"reason"}`
-- `GET /v1/admin/reports?status=open`, `POST /v1/admin/reports/{id}/resolve`
-- `POST /v1/admin/categories` `{"slug","name","sort"}`, `PATCH`/`DELETE /v1/admin/categories/{id}`
-- `POST /v1/admin/users/{id}/ban`, `POST /v1/admin/users/{id}/unban`
-- `POST /v1/admin/payouts/membership-pool` `{"month": "2026-12"}` (splits the month's membership revenue by member downloads)
-- `POST /v1/admin/payouts/mark-paid` `{"creator_id"}`
+- `POST /v1/admin/wallpapers/{id}/approve`, `POST /v1/admin/wallpapers/{id}/reject` `{"reason"}`, `POST /v1/admin/wallpapers/{id}/remove` `{"reason"}` → Wallpaper
+- `GET /v1/admin/reports?status=open` → Page<Report>, `POST /v1/admin/reports/{id}/resolve` → 204
+  Report: `{"id","reporter_id","target_type","target_id","reason","status":"open|resolved","resolved_at","created_at"}` (also the 201 body of `POST /v1/reports`)
+- `GET /v1/admin/categories` → `{"items": [Category]}` *(addition)*
+- `POST /v1/admin/categories` `{"slug","name","sort","cover_url"?}` → Category (201), `PATCH /v1/admin/categories/{id}` → Category, `DELETE` → 204
+- `POST /v1/admin/users/{id}/ban` `{"reason"?}`, `POST /v1/admin/users/{id}/unban` → 204. Banning revokes all sessions; admins cannot be banned (403).
+- `GET /v1/admin/dashboard` *(addition)* →
+  `{"users","new_users_7d","members","wallpapers","pending_wallpapers","open_reports","downloads_7d","revenue_30d_cents","pending_payout_cents"}`
+- `GET /v1/admin/payouts` *(addition)* → `{"currency", "items": [{"creator_id","display_name","pending_cents","paid_cents"}]}`
+- `POST /v1/admin/payouts/membership-pool` `{"month": "2026-12"}` (splits the month's membership revenue by member downloads) →
+  `{"month","gross_cents","store_fee_cents","platform_fee_cents","pool_cents","member_downloads","currency",
+    "shares": [{"creator_id","downloads","creator_cents"}],"already_settled","created_at"}`.
+  Only months that have ended (UTC) can be settled; settling the same month again returns the stored result with `already_settled: true`.
+- `POST /v1/admin/payouts/mark-paid` `{"creator_id"}` → `{"id","creator_id","amount_cents","currency","entries","created_at"}`
+  (marks all pending ledger entries paid; 409 `conflict` when the pending balance is not positive)
+
+## Backend behaviour notes
+
+These describe how `backend/` implements the contract above where the contract leaves room:
+
+- Phone codes: max 5 wrong attempts per code, max `SMS_DAILY_CAP` sends per number per day and `SMS_IP_HOURLY_CAP` per client IP per hour
+  (`429 rate_limited` with `Retry-After`). `invalid_code` covers wrong, expired and exhausted codes.
+- Refresh tokens rotate on every use; reusing an already-rotated refresh token revokes the whole session family (`401`).
+  Banned accounts get `403 forbidden` on every authenticated call.
+- `platform` in the download body is optional (`"unknown"` when absent). `stats.downloads` counts at most one download per user per day.
+  Download URLs are valid for 15 minutes (`expires_at`).
+- `thumbnail_url` / `preview_url` never expose the `original` asset of membership or paid items.
+- Deleting a wallpaper that someone has bought hides it everywhere but keeps it downloadable for its buyers; deleting an account
+  with sold items anonymises the creator instead of deleting those items.
+- Purchases are idempotent per store transaction id. An Apple transaction whose `appAccountToken` names another user is rejected (403).
+  Refunds (Apple `REFUND`/`REVOKE`, Google voided purchases and revoked subscriptions) mark the purchase `refunded`, recompute membership
+  and reverse the creator's ledger entry.
+- Google RTDN subscription events re-query the Play Developer API and apply the current state.

@@ -1,0 +1,39 @@
+{{define "content"}}
+{{$csrf := .Session.CSRF}}
+<h1>分类管理</h1>
+<div class="card">
+  <form class="inline" method="post" action="/admin/categories">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="text" name="slug" placeholder="slug，如 nature" required pattern="[a-z0-9][a-z0-9-]*">
+    <input type="text" name="name" placeholder="名称，如 自然" required maxlength="50">
+    <input type="number" name="sort" placeholder="排序" value="0" style="width:80px">
+    <input type="text" name="cover_url" placeholder="封面图 URL（可选）">
+    <button class="primary" type="submit">新建分类</button>
+  </form>
+</div>
+<table>
+<tr><th>排序</th><th>slug</th><th>名称</th><th>封面</th><th>操作</th></tr>
+{{range .Data}}
+<tr>
+  <td colspan="4">
+    <form class="inline" method="post" action="/admin/categories/{{.ID}}">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="number" name="sort" value="{{.Sort}}" style="width:70px">
+      <input type="text" name="slug" value="{{.Slug}}" required>
+      <input type="text" name="name" value="{{.Name}}" required>
+      <input type="text" name="cover_url" value="{{deref .CoverURL}}" placeholder="封面图 URL">
+      <button type="submit">保存</button>
+    </form>
+  </td>
+  <td>
+    <form class="inline" method="post" action="/admin/categories/{{.ID}}/delete">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <button class="danger" type="submit">删除</button>
+    </form>
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">暂无分类</td></tr>
+{{end}}
+</table>
+{{end}}

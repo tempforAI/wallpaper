@@ -1,0 +1,46 @@
+{{define "content"}}
+{{$csrf := .Session.CSRF}}{{$status := .Data.Status}}
+<h1>内容审核</h1>
+<p class="tabs">{{range .Data.Statuses}}<a href="/admin/review?status={{.}}" {{if eq . $status}}class="on"{{end}}>{{statusLabel .}}</a>{{end}}</p>
+{{range .Data.Items}}
+<div class="card wp">
+  <div>
+    {{if .ThumbnailURL}}<a href="{{deref .PreviewURL}}" target="_blank" rel="noopener"><img src="{{deref .ThumbnailURL}}" alt="缩略图"></a>{{else}}<img alt="">{{end}}
+  </div>
+  <div>
+    <div><b>{{.Title}}</b> <span class="badge">{{.Kind}}</span> <span class="badge">{{.Access}}{{if .Price}} · {{.Price.Tier}}{{end}}</span> <span class="badge">{{statusLabel .Status}}</span></div>
+    <div class="muted">作者 {{.Creator.DisplayName}} · {{.Width}}×{{.Height}} · {{if .Category}}{{.Category.Name}}{{else}}未分类{{end}} · 提交于 {{time .CreatedAt}}</div>
+    {{if .Description}}<p>{{.Description}}</p>{{end}}
+    <div>{{range .Tags}}<span class="tag">#{{.}}</span>{{end}}</div>
+    {{if .PreviewVideoURL}}<p><a href="{{deref .PreviewVideoURL}}" target="_blank" rel="noopener">播放预览视频</a></p>{{end}}
+    {{if .RejectReason}}<p class="muted">原因：{{deref .RejectReason}}</p>{{end}}
+    <div style="margin-top:8px">
+      {{if ne .Status "approved"}}
+      <form class="inline" method="post" action="/admin/wallpapers/{{.ID}}/approve">
+        <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="return" value="/admin/review?status={{$status}}">
+        <button class="primary" type="submit">通过</button>
+      </form>
+      {{end}}
+      {{if eq .Status "pending"}}
+      <form class="inline" method="post" action="/admin/wallpapers/{{.ID}}/reject">
+        <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="return" value="/admin/review?status={{$status}}">
+        <input type="text" name="reason" placeholder="驳回原因" required maxlength="500">
+        <button type="submit">驳回</button>
+      </form>
+      {{end}}
+      {{if ne .Status "removed"}}
+      <form class="inline" method="post" action="/admin/wallpapers/{{.ID}}/remove">
+        <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="return" value="/admin/review?status={{$status}}">
+        <input type="text" name="reason" placeholder="下架原因" required maxlength="500">
+        <button class="danger" type="submit">下架</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{else}}
+<div class="card muted">没有{{statusLabel .Data.Status}}的内容。</div>
+{{end}}
+<p>{{if gt .Data.Page 1}}<a href="/admin/review?status={{.Data.Status}}&page={{add .Data.Page -1}}">上一页</a>{{end}}
+{{if .Data.More}}<a href="/admin/review?status={{.Data.Status}}&page={{add .Data.Page 1}}">下一页</a>{{end}}</p>
+{{end}}

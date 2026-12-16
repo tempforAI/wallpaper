@@ -1,0 +1,39 @@
+{{define "content"}}
+{{$csrf := .Session.CSRF}}
+<h1>举报处理</h1>
+<p class="tabs"><a href="/admin/reports?status=open" {{if eq .Data.Status "open"}}class="on"{{end}}>待处理</a><a href="/admin/reports?status=resolved" {{if eq .Data.Status "resolved"}}class="on"{{end}}>已处理</a></p>
+<table>
+<tr><th>时间</th><th>类型</th><th>对象</th><th>原因</th><th>操作</th></tr>
+{{range .Data.Items}}
+<tr>
+  <td>{{time .CreatedAt}}</td>
+  <td>{{.TargetType}}</td>
+  <td class="muted">{{.TargetID}}</td>
+  <td>{{.Reason}}</td>
+  <td>
+    {{if eq .Status "open"}}
+    {{if eq .TargetType "wallpaper"}}
+    <form class="inline" method="post" action="/admin/wallpapers/{{.TargetID}}/remove">
+      <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="return" value="/admin/reports">
+      <input type="text" name="reason" value="被举报：{{.Reason}}" required maxlength="500">
+      <button class="danger" type="submit">下架壁纸</button>
+    </form>
+    {{end}}
+    {{if eq .TargetType "user"}}
+    <form class="inline" method="post" action="/admin/users/{{.TargetID}}/ban">
+      <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="reason" value="被举报：{{.Reason}}">
+      <button class="danger" type="submit">封禁用户</button>
+    </form>
+    {{end}}
+    <form class="inline" method="post" action="/admin/reports/{{.ID}}/resolve">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <button type="submit">标记已处理</button>
+    </form>
+    {{else}}<span class="muted">已处理 {{time .ResolvedAt}}</span>{{end}}
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">暂无举报</td></tr>
+{{end}}
+</table>
+{{end}}

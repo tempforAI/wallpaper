@@ -1,0 +1,11 @@
+{{define "content"}}
+<div class="card" style="max-width:380px;margin:80px auto">
+  <h1>管理员登录</h1>
+  <form method="post" action="/admin/login">
+    <input type="hidden" name="csrf" value="{{.Data.CSRF}}">
+    <p><label>邮箱<br><input type="email" name="email" required autocomplete="username" style="width:100%"></label></p>
+    <p><label>密码<br><input type="password" name="password" required autocomplete="current-password" style="width:100%"></label></p>
+    <p><button class="primary" type="submit">登录</button></p>
+  </form>
+</div>
+{{end}}

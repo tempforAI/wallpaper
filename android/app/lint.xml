@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Both locales are kept in sync by hand; a missing English string must not fail CI. -->
+    <issue id="MissingTranslation" severity="warning" />
+    <!-- Version-update nags are not actionable in CI. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+</lint>

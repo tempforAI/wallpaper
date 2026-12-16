@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · 壁纸管理后台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#1f2328;background:#f6f7f9}
+a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}
+header{background:#111827;color:#fff;padding:0 24px;display:flex;align-items:center;gap:24px;height:52px}
+header .brand{font-weight:600}
+header nav a{color:#cbd5e1;margin-right:16px}header nav a.on{color:#fff;font-weight:600}
+header form{margin-left:auto}
+main{max-width:1200px;margin:24px auto;padding:0 24px}
+h1{font-size:20px;margin:0 0 16px}
+.flash,.error{padding:10px 14px;border-radius:6px;margin-bottom:16px}
+.flash{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.error{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.stat{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px}
+.stat b{display:block;font-size:24px}
+.stat span{color:#6b7280}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid #f0f1f3;text-align:left;vertical-align:top}
+th{background:#f9fafb;font-weight:600;color:#374151}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=month]{padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font:inherit}
+button{padding:6px 12px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font:inherit;cursor:pointer}
+button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+button.danger{background:#dc2626;border-color:#dc2626;color:#fff}
+form.inline{display:inline-flex;gap:6px;align-items:center;margin:2px 0}
+.tabs a{display:inline-block;padding:4px 12px;border-radius:999px;margin-right:6px;background:#e5e7eb;color:#374151}
+.tabs a.on{background:#111827;color:#fff}
+.wp{display:grid;grid-template-columns:160px 1fr;gap:16px}
+.wp img{width:160px;height:160px;object-fit:cover;border-radius:6px;background:#e5e7eb}
+.muted{color:#6b7280}.tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:4px;padding:0 6px;margin-right:4px;font-size:12px}
+.badge{display:inline-block;padding:0 8px;border-radius:999px;font-size:12px;background:#f3f4f6}
+</style>
+</head>
+<body>
+{{if .Session}}
+<header>
+  <span class="brand">壁纸管理后台</span>
+  <nav>
+    <a href="/admin" {{if eq .Nav "dashboard"}}class="on"{{end}}>概览</a>
+    <a href="/admin/review" {{if eq .Nav "review"}}class="on"{{end}}>内容审核</a>
+    <a href="/admin/reports" {{if eq .Nav "reports"}}class="on"{{end}}>举报</a>
+    <a href="/admin/categories" {{if eq .Nav "categories"}}class="on"{{end}}>分类</a>
+    <a href="/admin/users" {{if eq .Nav "users"}}class="on"{{end}}>用户</a>
+    <a href="/admin/payouts" {{if eq .Nav "payouts"}}class="on"{{end}}>收益结算</a>
+  </nav>
+  <form method="post" action="/admin/logout">
+    <input type="hidden" name="csrf" value="{{.Session.CSRF}}">
+    <span class="muted">{{.Session.User.DisplayName}}</span>
+    <button type="submit">退出</button>
+  </form>
+</header>
+{{end}}
+<main>
+{{if .Flash}}<div class="flash">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+{{template "content" .}}
+</main>
+</body>
+</html>
