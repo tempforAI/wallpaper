@@ -98,42 +98,42 @@ fun UserProfileScreen(nav: AppNavigator, userId: String) {
 private fun ProfileBody(nav: AppNavigator, vm: UserProfileViewModel, padding: PaddingValues) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val wallpapers by vm.wallpapers.collectAsStateWithLifecycle()
-        PullToRefreshBox(
-            isRefreshing = wallpapers.isRefreshing,
-            onRefresh = vm::refresh,
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
-            WallpaperGrid(
-                state = wallpapers,
-                onLoadMore = vm::loadMore,
-                onRetry = vm::retry,
-                onClick = { nav.detail(it.id) },
-                emptyText = stringResource(R.string.empty_user_wallpapers),
-                header = {
-                    profile?.let { p ->
-                        ProfileHeader(
-                            name = p.displayName,
-                            avatarUrl = p.avatarUrl,
-                            bio = p.bio,
-                            stats = p.stats,
-                            onFollowers = { nav.userList(p.id, UserListType.FOLLOWERS) },
-                            onFollowing = { nav.userList(p.id, UserListType.FOLLOWING) },
-                            modifier = Modifier.padding(bottom = 8.dp),
-                            trailing = {
-                                if (!p.viewer.isSelf) {
-                                    val onFollow = { if (!vm.toggleFollow()) nav.auth() }
-                                    if (p.viewer.following) {
-                                        OutlinedButton(onClick = onFollow) { Text(stringResource(R.string.action_unfollow)) }
-                                    } else {
-                                        Button(onClick = onFollow) { Text(stringResource(R.string.action_follow)) }
-                                    }
+    PullToRefreshBox(
+        isRefreshing = wallpapers.isRefreshing,
+        onRefresh = vm::refresh,
+        modifier = Modifier
+            .padding(padding)
+            .fillMaxSize(),
+    ) {
+        WallpaperGrid(
+            state = wallpapers,
+            onLoadMore = vm::loadMore,
+            onRetry = vm::retry,
+            onClick = { nav.detail(it.id) },
+            emptyText = stringResource(R.string.empty_user_wallpapers),
+            header = {
+                profile?.let { p ->
+                    ProfileHeader(
+                        name = p.displayName,
+                        avatarUrl = p.avatarUrl,
+                        bio = p.bio,
+                        stats = p.stats,
+                        onFollowers = { nav.userList(p.id, UserListType.FOLLOWERS) },
+                        onFollowing = { nav.userList(p.id, UserListType.FOLLOWING) },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        trailing = {
+                            if (!p.viewer.isSelf) {
+                                val onFollow = { if (!vm.toggleFollow()) nav.auth() }
+                                if (p.viewer.following) {
+                                    OutlinedButton(onClick = onFollow) { Text(stringResource(R.string.action_unfollow)) }
+                                } else {
+                                    Button(onClick = onFollow) { Text(stringResource(R.string.action_follow)) }
                                 }
-                            },
-                        )
-                    }
-                },
-            )
-        }
+                            }
+                        },
+                    )
+                }
+            },
+        )
+    }
 }
