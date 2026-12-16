@@ -20,6 +20,11 @@ final class LivePhotoBuilderTests: XCTestCase {
         XCTAssertEqual(properties["17"] as? String, "ABC")
     }
 
+    func testSanitizedIdentifierDropsPadding() {
+        XCTAssertEqual(LivePhotoBuilder.sanitizedIdentifier("ABC-123\u{0}\u{0}  "), "ABC-123")
+        XCTAssertEqual(LivePhotoBuilder.sanitizedIdentifier("6F9619FF-8B86-D011-B42D-00C04FC964FF"), "6F9619FF-8B86-D011-B42D-00C04FC964FF")
+    }
+
     func testMetadataItems() {
         let content = LivePhotoBuilder.contentIdentifierItem("ID-1")
         XCTAssertEqual(content.keySpace, .quickTimeMetadata)

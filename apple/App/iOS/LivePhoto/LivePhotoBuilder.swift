@@ -218,11 +218,18 @@ enum LivePhotoBuilder {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
               let maker = properties[kCGImagePropertyMakerAppleDictionary as String] as? [String: Any]
         else { return nil }
-        // ImageIO pads maker-note strings with NUL bytes to a fixed field size.
+        // ImageIO pads maker-note strings to a fixed field size with non-printing
+        // bytes, so keep only the identifier's own characters.
         if let value = maker[makerAppleAssetIdentifierKey] as? String {
-            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}").union(.whitespaces))
+            return sanitizedIdentifier(value)
         }
         return nil
+    }
+
+    static func sanitizedIdentifier(_ raw: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let scalars = raw.unicodeScalars.prefix { allowed.contains($0) }
+        return String(String.UnicodeScalarView(scalars))
     }
 
     static func contentIdentifier(ofMovieAt url: URL) async throws -> String? {
