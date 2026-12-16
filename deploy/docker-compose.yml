@@ -26,7 +26,7 @@ x-api-env: &api-env
   S3_PATH_STYLE: "true"
   SMS_PROVIDER: ${SMS_PROVIDER:-console}
   PAYMENTS_MOCK: ${PAYMENTS_MOCK:-true}
-  APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-com.tempforai.wallpaper}
+  APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-com.tempforai.wallpaper,com.tempforai.wallpaper.mac}
   APPLE_ENVIRONMENT: ${APPLE_ENVIRONMENT:-Production}
   GOOGLE_PACKAGE_NAME: ${GOOGLE_PACKAGE_NAME:-}
   GOOGLE_SERVICE_ACCOUNT_JSON: ${GOOGLE_SERVICE_ACCOUNT_JSON:-}
