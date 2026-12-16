@@ -1,0 +1,15 @@
+.DS_Store
+*.xcodeproj/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.env
+/backend/bin/
+/backend/data/
+captures/
